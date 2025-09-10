@@ -7,6 +7,7 @@ import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
 import type { LatLngExpression } from 'leaflet';
 import type { ReceiptStatus } from '@/lib/types';
 import L from 'leaflet';
+import { useState, useRef, useEffect } from 'react';
 
 interface MapPin {
   id: string;
@@ -42,13 +43,15 @@ const getIcon = (status: ReceiptStatus) => {
 
 
 export default function MapView({ pins, center = [28.6139, 77.2090], zoom = 5 }: MapViewProps) {
-  
+  const mapRef = useRef<L.Map | null>(null);
+
   if (typeof window === 'undefined') {
     return null;
   }
 
   return (
     <MapContainer
+      whenCreated={map => mapRef.current = map}
       center={center as LatLngExpression}
       zoom={zoom}
       scrollWheelZoom={true}
