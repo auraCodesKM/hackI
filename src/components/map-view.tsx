@@ -43,13 +43,13 @@ const getIcon = (status: ReceiptStatus) => {
 }
 
 export default function MapView({ pins, center = [28.6139, 77.2090], zoom = 5 }: MapViewProps) {
-  const [isMounted, setIsMounted] = useState(false);
+  const [isClient, setIsClient] = useState(false);
 
   useEffect(() => {
-    setIsMounted(true);
+    setIsClient(true);
   }, []);
 
-  if (!isMounted) {
+  if (!isClient) {
     return <Skeleton className="h-full w-full" />;
   }
 
