@@ -1,13 +1,8 @@
-import dynamic from 'next/dynamic';
 import { getReceipts, getDealers } from '@/lib/api';
 import KPIcards from '@/components/coordinator/kpi-cards';
 import { Suspense } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
-
-const MapView = dynamic(() => import('@/components/map-view'), {
-  ssr: false,
-  loading: () => <Skeleton className="h-[500px] w-full" />,
-});
+import CoordinatorMap from './_components/coordinator-map';
 
 export default async function CoordinatorDashboard() {
   const receipts = await getReceipts('coordinator-user-id'); // User ID for coordinator
@@ -34,7 +29,7 @@ export default async function CoordinatorDashboard() {
       </div>
       <div className="flex-grow">
           <Suspense fallback={<Skeleton className="h-full w-full" />}>
-            <MapView pins={pins} />
+            <CoordinatorMap pins={pins} />
           </Suspense>
       </div>
     </div>
