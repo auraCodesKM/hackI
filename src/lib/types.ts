@@ -44,10 +44,10 @@ export interface Dealer {
 
 // API Response Types
 export interface UploadReceiptResponse {
-  metaCID: string;
-  metaHash: string;
   receiptId: string;
-  pending: boolean;
+  metaCID: string;
+  txHash: string;
+  explorerUrl: string;
 }
 
 export interface AnchorResponse {

@@ -19,93 +19,73 @@ function generateRandomHash(prefix = '0x', length = 64) {
     return prefix + crypto.randomBytes(length / 2).toString('hex');
 }
 
-function generateMetaHash(input: string): string {
-    return '0x' + crypto.createHash('sha256').update(input).digest('hex');
+export const getDealerName = (dealerId: string) => dealers.find(d => d.dealerId === dealerId)?.name || 'Unknown Dealer';
+
+export const addReceiptToMockDb = (receipt: Receipt) => {
+    receipts.unshift(receipt);
 }
 
-export async function uploadReceipt(formData: FormData): Promise<UploadReceiptResponse> {
-  console.log('Mock API: uploadReceipt called');
-  await sleep(500); // Simulate upload delay
+export async function uploadAndAnchorReceipt(formData: FormData): Promise<UploadReceiptResponse> {
+  console.log('Mock API: uploadAndAnchorReceipt called');
+  await sleep(1500); // Simulate upload and anchor delay
 
   const beneficiaryId = formData.get('beneficiaryId') as string;
   const dealerId = formData.get('dealerId') as string;
   const notes = formData.get('notes') as string;
   const gps = JSON.parse(formData.get('gps') as string) as GpsData;
   const photo = formData.get('photo') as File;
-  const receiptId = `R-${Date.now()}`;
-
-  // In a real scenario, you'd upload to IPFS and get a real CID.
-  // Here we just generate a fake hash based on receipt details.
-  const metaHash = generateMetaHash(receiptId + beneficiaryId + dealerId);
+  const receiptId = `R-mock-${Date.now()}`;
+  const metaCID = `bafy_mock_${generateRandomHash('', 20)}`;
+  const metaHash = `0x_mock_${generateRandomHash('', 62)}`;
+  const txHash = generateRandomHash();
 
   const newReceipt: Receipt = {
-    receiptId: receiptId,
-    metaCID: `bafy_mock_${generateRandomHash('', 10)}`,
-    metaHash: metaHash,
-    status: 'PENDING',
+    receiptId,
+    metaCID,
+    metaHash,
+    status: 'ANCHORED',
     dealerId,
-    dealerName: dealers.find(d => d.dealerId === dealerId)?.name || "Unknown Dealer",
+    dealerName: getDealerName(dealerId),
     beneficiaryId,
     timestamp: new Date().toISOString(),
     gps,
     photoUrl: URL.createObjectURL(photo), // Create a temporary URL for the image
     notes,
+    txHash,
+    explorerUrl: `https://mock.explorer.io/tx/${txHash}`,
   };
 
   receipts.unshift(newReceipt);
   
-  // No auto-triggering, the front-end will now call anchor explicitly
-  
   return {
-    metaCID: newReceipt.metaCID,
-    metaHash: newReceipt.metaHash,
-    receiptId: newReceipt.receiptId,
-    pending: true,
+    receiptId,
+    metaCID,
+    txHash,
+    explorerUrl: newReceipt.explorerUrl,
   };
 }
 
-export async function anchor(metaHash: string): Promise<AnchorResponse> {
-  console.log(`Mock API: anchor called for ${metaHash}`);
-  await sleep(2000); // Simulate anchoring delay
-
-  const receipt = receipts.find((r) => r.metaHash === metaHash && r.status === 'PENDING');
-
-  if (receipt) {
-    receipt.status = 'ANCHORED';
-    receipt.txHash = generateRandomHash();
-    receipt.explorerUrl = `https://mock.explorer.io/tx/${receipt.txHash}`;
-    console.log(`Mock API: Receipt ${receipt.receiptId} anchored.`);
-  }
-
-  return {
-    txHash: receipt?.txHash ?? generateRandomHash(),
-    explorerUrl: receipt?.explorerUrl ?? '#',
-  };
-}
-
-export async function updateReceiptStatus(metaHash: string, status: ReceiptStatus, txHash: string, explorerUrl: string) {
-    const receipt = receipts.find((r) => r.metaHash === metaHash);
+export async function updateReceiptStatus(receiptId: string, status: ReceiptStatus) {
+    const receipt = receipts.find((r) => r.receiptId === receiptId);
     if (receipt) {
         receipt.status = status;
-        receipt.txHash = txHash;
-        receipt.explorerUrl = explorerUrl;
+        if(status === 'FLAGGED') {
+            receipt.flagReason = "Issue reported by user.";
+        }
     }
 }
 
 export async function getReceipts(userId: string): Promise<Receipt[]> {
   console.log(`Mock API: getReceipts for user ${userId}`);
-  await sleep(500);
   // In a real app, you'd filter by user. Here, we return different sets based on role.
   if (userId.startsWith('BEN-')) {
-    return receipts.filter(r => r.beneficiaryId === userId);
+    return receipts.filter(r => r.beneficiaryId === userId).sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
   }
   return receipts.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
 }
 
-
 export async function getReceiptById(receiptId: string): Promise<Receipt | undefined> {
     console.log(`Mock API: getReceiptById for ${receiptId}`);
-    await sleep(200);
     return receipts.find(r => r.receiptId === receiptId);
 }
 
@@ -147,6 +127,5 @@ export async function resolveDispute(receiptId: string, resolution: 'VALID' | 'I
 
 export async function getDealers(): Promise<Dealer[]> {
   console.log('Mock API: getDealers');
-  await sleep(300);
   return dealers;
 }

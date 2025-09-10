@@ -4,9 +4,9 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
-import { uploadReceipt, anchor } from '@/lib/api';
+import { uploadAndAnchorReceipt } from '@/lib/api';
 import type { GpsData } from '@/lib/types';
-import { ChevronLeft, Loader2, QrCode, Camera, Check, Upload, LocateFixed } from 'lucide-react';
+import { ChevronLeft, Loader2, QrCode, Camera, Check, Upload, LocateFixed, FileJson, Hash } from 'lucide-react';
 import QRScanner from '@/components/partner/qr-scanner';
 import CameraCapture from '@/components/partner/camera-capture';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -94,44 +94,52 @@ export default function UploadPage() {
     setStep('uploading');
     
     try {
-      const reader = new FileReader();
-      reader.readAsDataURL(photo);
-      reader.onloadend = async () => {
-        const photoDataUri = reader.result as string;
-
         setUploadProgress({ message: 'Enhancing with AI...', metaCID: '', txHash: '' });
-        const aiResult = await enhanceUploadWithAI({
-          photoDataUri: photoDataUri,
-          beneficiaryId: beneficiaryId,
-          dealerId: dealerId,
-          gpsData: gpsData,
-        });
-
-        const finalBeneficiaryId = aiResult.correctedBeneficiaryId || beneficiaryId;
-        const finalGpsData = aiResult.correctedGpsData || gpsData;
-        const finalNotes = notes ? `${notes}\n\nAI Notes: ${aiResult.extractedInformation}` : aiResult.extractedInformation;
         
-        setUploadProgress(prev => ({ ...prev, message: 'Uploading receipt data...' }));
+        const reader = new FileReader();
+        reader.readAsDataURL(photo);
+        reader.onloadend = async () => {
+          const photoDataUri = reader.result as string;
+          const aiResult = await enhanceUploadWithAI({
+            photoDataUri: photoDataUri,
+            beneficiaryId: beneficiaryId,
+            dealerId: dealerId,
+            gpsData: gpsData,
+          });
+          
+          const finalBeneficiaryId = aiResult.correctedBeneficiaryId || beneficiaryId;
+          const finalGpsData = aiResult.correctedGpsData || gpsData;
+          const finalNotes = notes ? `${notes}\n\nAI Notes: ${aiResult.extractedInformation}` : aiResult.extractedInformation;
+          
+          setUploadProgress(prev => ({ ...prev, message: 'Uploading receipt to IPFS...' }));
 
-        const formData = new FormData();
-        formData.append('photo', photo);
-        formData.append('beneficiaryId', finalBeneficiaryId);
-        formData.append('dealerId', dealerId);
-        formData.append('notes', finalNotes);
-        formData.append('gps', JSON.stringify(finalGpsData));
+          const formData = new FormData();
+          formData.append('photo', photo);
+          formData.append('beneficiaryId', finalBeneficiaryId);
+          formData.append('dealerId', dealerId);
+          formData.append('notes', finalNotes);
+          formData.append('gps', JSON.stringify(finalGpsData));
 
-        const uploadRes = await uploadReceipt(formData);
-        setUploadProgress(prev => ({ ...prev, message: 'Receipt uploaded. Anchoring on-chain...', metaCID: uploadRes.metaCID }));
-        
-        const anchorRes = await anchor(uploadRes.receiptId, uploadRes.metaHash, finalBeneficiaryId, dealerId);
-        setUploadProgress(prev => ({ ...prev, message: 'Transaction Submitted!', txHash: anchorRes.txHash }));
-        
-        setTimeout(() => {
-            setStep('done');
-            toast({ title: 'Delivery Recorded!', description: 'The delivery has been successfully anchored on-chain.'});
-            setTimeout(() => router.push('/partner/history'), 2000);
-        }, 4000);
-      };
+          const res = await uploadAndAnchorReceipt(formData);
+
+          setUploadProgress({ 
+              message: 'Anchoring on blockchain...',
+              metaCID: res.metaCID,
+              txHash: ''
+          });
+
+          setUploadProgress(prev => ({ 
+              ...prev,
+              message: 'Transaction Submitted!',
+              txHash: res.txHash
+          }));
+          
+          setTimeout(() => {
+              setStep('done');
+              toast({ title: 'Delivery Recorded!', description: 'The delivery has been successfully anchored on-chain.'});
+              setTimeout(() => router.push('/partner/history'), 2000);
+          }, 4000);
+        }
 
     } catch (error: any) {
       console.error(error);
@@ -175,15 +183,21 @@ export default function UploadPage() {
             <div className="flex flex-col items-center justify-center h-full text-center p-4">
                 <Loader2 className="h-16 w-16 animate-spin text-primary mb-4" />
                 <h2 className="text-2xl font-bold font-headline">{uploadProgress.message}</h2>
-                {uploadProgress.metaCID && <p className="text-sm text-muted-foreground mt-2 break-all">IPFS CID: {uploadProgress.metaCID}</p>}
+                {uploadProgress.metaCID && 
+                  <div className="text-sm text-muted-foreground mt-4 break-all flex items-center gap-2">
+                    <FileJson />
+                    <span>IPFS CID: {uploadProgress.metaCID.substring(0,20)}...</span>
+                  </div>
+                }
                 {uploadProgress.txHash && 
                   <a 
                     href={`https://sepolia.etherscan.io/tx/${uploadProgress.txHash}`} 
                     target="_blank" 
                     rel="noopener noreferrer"
-                    className="text-sm text-primary hover:underline mt-2 break-all"
+                    className="text-sm text-primary hover:underline mt-2 break-all flex items-center gap-2"
                   >
-                    View on Etherscan
+                    <Hash />
+                    <span>View on Etherscan</span>
                   </a>
                 }
             </div>
