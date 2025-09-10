@@ -3,43 +3,49 @@
     {
       "id": "receipt1",
       "description": "A slightly crumpled paper receipt for groceries.",
-      "imageUrl": "https://picsum.photos/seed/rcpt1/600/800",
+      "imageUrl": "https://images.unsplash.com/photo-1555529771-835f59fc5efe?q=80&w=600&h=800&crop=entropy",
       "imageHint": "receipt paper"
     },
     {
       "id": "receipt2",
       "description": "A long, itemized store receipt.",
-      "imageUrl": "https://picsum.photos/seed/rcpt2/600/800",
+      "imageUrl": "https://images.unsplash.com/photo-1586900171584-887ef76394e0?q=80&w=600&h=800&crop=entropy",
       "imageHint": "receipt invoice"
     },
     {
       "id": "receipt3",
       "description": "A handheld thermal paper receipt.",
-      "imageUrl": "https://picsum.photos/seed/rcpt3/600/800",
+      "imageUrl": "https://images.unsplash.com/photo-1598099880227-5dc35276356c?q=80&w=600&h=800&crop=entropy",
       "imageHint": "bill document"
     },
     {
       "id": "receipt4",
       "description": "A clear photo of a grocery bill.",
-      "imageUrl": "https://picsum.photos/seed/rcpt4/600/800",
+      "imageUrl": "https://images.unsplash.com/photo-1582076123470-532453a5105a?q=80&w=600&h=800&crop=entropy",
       "imageHint": "receipt grocery"
+    },
+     {
+      "id": "receipt5",
+      "description": "A clear photo of a grocery bill.",
+      "imageUrl": "https://images.unsplash.com/photo-1586341571952-add3f4a0808c?q=80&w=600&h=800&crop=entropy",
+      "imageHint": "receipt shop"
     },
     {
       "id": "evidence1",
       "description": "A photo showing a torn bag of rice as evidence for a dispute.",
-      "imageUrl": "https://picsum.photos/seed/evd1/600/400",
+      "imageUrl": "https://images.unsplash.com/photo-1591195853828-11db59a43f25?q=80&w=600&h=400&crop=entropy",
       "imageHint": "torn bag"
     },
     {
       "id": "dealer1",
       "description": "The storefront of a small, local general store.",
-      "imageUrl": "https://picsum.photos/seed/dlr1/400/300",
+      "imageUrl": "https://images.unsplash.com/photo-1583521226213-95ds1f2f0578?q=80&w=400&h=300&crop=entropy",
       "imageHint": "storefront india"
     },
     {
       "id": "dealer2",
       "description": "A bustling provision store in an Indian market.",
-      "imageUrl": "https://picsum.photos/seed/dlr2/400/300",
+      "imageUrl": "https://images.unsplash.com/photo-1555992336-fb0d29498b13?q=80&w=400&h=300&crop=entropy",
       "imageHint": "market stall"
     }
   ]

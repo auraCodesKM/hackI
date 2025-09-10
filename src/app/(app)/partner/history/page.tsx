@@ -2,6 +2,7 @@ import { getReceipts } from '@/lib/api';
 import type { Receipt } from '@/lib/types';
 import ReceiptCard from '@/components/receipt-card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { MOCK_USERS } from '@/lib/mock-users';
 
 const PartnerReceiptList = ({ receipts }: { receipts: Receipt[] }) => (
     <div className="space-y-4">
@@ -10,8 +11,11 @@ const PartnerReceiptList = ({ receipts }: { receipts: Receipt[] }) => (
     </div>
 )
 
+// In a real app, you'd get the user ID from the session.
+const PARTNER_ID = MOCK_USERS.find(u => u.role === 'partner')?.id || 'partner-01';
+
 export default async function PartnerHistoryPage() {
-  const receipts = await getReceipts('partner-user-id');
+  const receipts = await getReceipts(PARTNER_ID);
   
   const pending = receipts.filter(r => r.status === 'PENDING');
   const anchored = receipts.filter(r => r.status === 'ANCHORED' || r.status === 'CONFIRMED');
@@ -27,16 +31,16 @@ export default async function PartnerHistoryPage() {
           <TabsTrigger value="anchored">Completed ({anchored.length})</TabsTrigger>
           <TabsTrigger value="flagged">Issues ({flagged.length})</TabsTrigger>
         </TabsList>
-        <TabsContent value="all">
+        <TabsContent value="all" className="pt-4">
             <PartnerReceiptList receipts={receipts} />
         </TabsContent>
-        <TabsContent value="pending">
+        <TabsContent value="pending" className="pt-4">
             <PartnerReceiptList receipts={pending} />
         </TabsContent>
-        <TabsContent value="anchored">
+        <TabsContent value="anchored" className="pt-4">
             <PartnerReceiptList receipts={anchored} />
         </TabsContent>
-        <TabsContent value="flagged">
+        <TabsContent value="flagged" className="pt-4">
             <PartnerReceiptList receipts={flagged} />
         </TabsContent>
       </Tabs>

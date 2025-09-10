@@ -9,7 +9,7 @@ const BENEFICIARY_ID = MOCK_USERS.find(u => u.role === 'beneficiary')?.id || 'be
 
 export default async function BeneficiaryHomePage() {
   // We're using a fake user ID that maps to the beneficiary's receipts in the mock API
-  const receipts: Receipt[] = await getReceipts('BEN-001');
+  const receipts: Receipt[] = await getReceipts(BENEFICIARY_ID);
 
   return (
     <div className="p-4 space-y-4">
