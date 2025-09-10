@@ -7,6 +7,8 @@ import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
 import type { LatLngExpression } from 'leaflet';
 import type { ReceiptStatus } from '@/lib/types';
 import L from 'leaflet';
+import { useState, useEffect } from 'react';
+import { Skeleton } from './ui/skeleton';
 
 interface MapPin {
   id: string;
@@ -41,9 +43,14 @@ const getIcon = (status: ReceiptStatus) => {
 }
 
 export default function MapView({ pins, center = [28.6139, 77.2090], zoom = 5 }: MapViewProps) {
-  
-  if (typeof window === 'undefined') {
-    return null;
+  const [isMounted, setIsMounted] = useState(false);
+
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
+
+  if (!isMounted) {
+    return <Skeleton className="h-full w-full" />;
   }
 
   return (
