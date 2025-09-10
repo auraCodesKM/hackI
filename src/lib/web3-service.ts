@@ -1,9 +1,8 @@
 // This file contains all the logic for interacting with the smart contract.
 // It uses the viem library for blockchain interactions.
 
-import { createPublicClient, createWalletClient, http, Hex, hexToBytes, stringToHex } from 'viem';
+import { createPublicClient, createWalletClient, http, Hex, hexToBytes, stringToHex, sepolia } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
-import { sepolia } from 'viem/chains';
 import { contractAbi, contractAddress } from './contract';
 
 const getClient = (account?: any) => {
