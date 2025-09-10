@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { uploadReceipt, anchor } from '@/lib/api';
 import type { GpsData } from '@/lib/types';
-import { ChevronLeft, Loader2, QrCode, Camera, Check, Upload, GpsFixed } from 'lucide-react';
+import { ChevronLeft, Loader2, QrCode, Camera, Check, Upload, LocateFixed } from 'lucide-react';
 import QRScanner from '@/components/partner/qr-scanner';
 import CameraCapture from '@/components/partner/camera-capture';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -150,7 +150,7 @@ export default function UploadPage() {
               <CardContent className="space-y-4">
                 {photoPreview && <Image src={photoPreview} alt="Receipt Preview" width={300} height={400} className="rounded-md mx-auto" />}
                 <p><strong>Beneficiary:</strong> {beneficiaryId}</p>
-                {gpsData && <p className="flex items-center gap-2"><GpsFixed className="h-4 w-4"/> GPS Captured (Accuracy: {gpsData.accuracy?.toFixed(2)}m)</p>}
+                {gpsData && <p className="flex items-center gap-2"><LocateFixed className="h-4 w-4"/> GPS Captured (Accuracy: {gpsData.accuracy?.toFixed(2)}m)</p>}
                 {gpsError && <p className="text-destructive">GPS Error: {gpsError}</p>}
                 <Textarea placeholder="Add optional notes..." value={notes} onChange={(e) => setNotes(e.target.value)} />
                 <div className="flex gap-2">
