@@ -14,6 +14,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
+import Link from 'next/link';
 
 export default async function DealersPage() {
   const dealers = await getDealers();
@@ -23,7 +24,7 @@ export default async function DealersPage() {
       <h2 className="text-2xl font-bold font-headline">Dealers</h2>
       <div className="space-y-4">
         {dealers.map((dealer) => {
-          // Mock metrics for score calculation
+          // Use real metrics for score calculation
           const score = calculateTrustScore({
               totalDeliveries: dealer.totalDeliveries,
               successfulDeliveries: dealer.totalDeliveries - dealer.disputes,
@@ -55,7 +56,9 @@ export default async function DealersPage() {
                     </div>
                 </div>
                 <div className="flex gap-2 mt-4">
-                  <Button variant="outline" size="sm">View Details</Button>
+                  <Button variant="outline" size="sm" asChild>
+                    <Link href={`/coordinator/dealers/${dealer.dealerId}`}>View Details</Link>
+                  </Button>
                   <AlertDialog>
                     <AlertDialogTrigger asChild>
                       <Button variant="destructive" size="sm">Revoke</Button>
@@ -64,7 +67,7 @@ export default async function DealersPage() {
                       <AlertDialogHeader>
                         <AlertDialogTitle>Are you sure?</AlertDialogTitle>
                         <AlertDialogDescription>
-                          This will revoke the dealer's license. This action cannot be undone.
+                          This will revoke the dealer's license. This action cannot be undone and will be recorded on-chain.
                         </AlertDialogDescription>
                       </AlertDialogHeader>
                       <AlertDialogFooter>

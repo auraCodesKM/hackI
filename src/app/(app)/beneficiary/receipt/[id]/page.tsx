@@ -6,7 +6,7 @@ import { format } from 'date-fns';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { MapPin, Hash, ExternalLink } from 'lucide-react';
+import { MapPin, Hash, ExternalLink, ArrowLeft } from 'lucide-react';
 import DisputeModal from '@/components/dispute-modal';
 import ConfirmButton from './_components/confirm-button';
 
@@ -21,6 +21,10 @@ export default async function ReceiptDetailPage({ params }: { params: { id: stri
 
   return (
     <div className="p-4 space-y-4">
+      <Link href="/beneficiary" className="flex items-center gap-2 text-sm text-muted-foreground hover:text-primary mb-2">
+          <ArrowLeft className="h-4 w-4" />
+          Back to All Receipts
+      </Link>
       <Card>
         <CardHeader>
           <CardTitle className="font-headline text-2xl flex justify-between items-center">

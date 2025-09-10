@@ -3,14 +3,14 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/hooks/use-auth';
-import { Home, MapPin, UploadCloud, History, UserCircle, LayoutGrid } from 'lucide-react';
+import { Home, MapPin, UploadCloud, History, UserCircle, LayoutGrid, Users } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Role } from '@/lib/types';
 
 const navLinks = {
   coordinator: [
     { href: '/coordinator', label: 'Dashboard', icon: LayoutGrid },
-    { href: '/coordinator/dealers', label: 'Dealers', icon: Home },
+    { href: '/coordinator/dealers', label: 'Dealers', icon: Users },
     { href: '/profile', label: 'Profile', icon: UserCircle },
   ],
   partner: [
@@ -39,7 +39,7 @@ export default function BottomNav() {
     <nav className="fixed bottom-0 left-0 right-0 bg-card border-t z-10">
       <div className="flex justify-around items-center max-w-lg mx-auto h-16">
         {links.map(({ href, label, icon: Icon }) => {
-          const isActive = pathname === href;
+          const isActive = pathname.startsWith(href) && (href !== '/coordinator' || pathname === '/coordinator');
           return (
             <Link key={href} href={href} className="flex-1 text-center p-2">
               <div

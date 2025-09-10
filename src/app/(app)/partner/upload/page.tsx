@@ -6,16 +6,16 @@ import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { uploadAndAnchorReceipt } from '@/lib/api';
 import type { GpsData } from '@/lib/types';
-import { ChevronLeft, Loader2, QrCode, Camera, Check, Upload, LocateFixed, FileJson, Hash } from 'lucide-react';
+import { ChevronLeft, Loader2, QrCode, Camera, Check, Upload, LocateFixed, FileJson, Hash, Sparkles, Wand2 } from 'lucide-react';
 import QRScanner from '@/components/partner/qr-scanner';
 import CameraCapture from '@/components/partner/camera-capture';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
 import Image from 'next/image';
 import { MOCK_DEALERS } from '@/lib/mock-data';
-import { enhanceUploadWithAI } from '@/ai/flows/enhance-upload-with-ai';
+import { enhanceUploadWithAI, EnhanceUploadWithAIOutput } from '@/ai/flows/enhance-upload-with-ai';
 
-type Step = 'scan' | 'capture' | 'preview' | 'uploading' | 'done';
+type Step = 'scan' | 'capture' | 'preview' | 'enhancing' | 'uploading' | 'done';
 
 export default function UploadPage() {
   const [step, setStep] = useState<Step>('scan');
@@ -26,11 +26,12 @@ export default function UploadPage() {
   const [gpsError, setGpsError] = useState<string | null>(null);
   const [notes, setNotes] = useState('');
   const [uploadProgress, setUploadProgress] = useState({ message: '', metaCID: '', txHash: '' });
+  const [aiResult, setAiResult] = useState<EnhanceUploadWithAIOutput | null>(null);
+
 
   const router = useRouter();
   const { toast } = useToast();
   
-  // Hardcoded dealer for mock purposes
   const dealerId = MOCK_DEALERS[0].dealerId;
 
   useEffect(() => {
@@ -47,8 +48,7 @@ export default function UploadPage() {
         (error) => {
           console.error("GPS Error:", error);
           setGpsError(error.message);
-          // Fallback GPS for testing in environments without GPS
-          setGpsData({ latitude: 28.6139, longitude: 77.2090 });
+          setGpsData({ latitude: 28.6139, longitude: 77.2090, accuracy: 50 }); // Fallback for demo
         },
         { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
       );
@@ -57,7 +57,6 @@ export default function UploadPage() {
 
   const handleQrScanSuccess = (decodedText: string) => {
     try {
-      // Allow both JSON and plain text QR codes for flexibility
       let parsedId = '';
       if (decodedText.startsWith('{') && decodedText.endsWith('}')) {
         const data = JSON.parse(decodedText);
@@ -85,6 +84,33 @@ export default function UploadPage() {
     setStep('preview');
   };
 
+  const runAiEnhancement = async () => {
+    if (!photo || !beneficiaryId || !gpsData || !dealerId) {
+      toast({ title: 'Missing Information', description: 'Please complete all steps.', variant: 'destructive' });
+      return;
+    }
+    setStep('enhancing');
+    try {
+        const reader = new FileReader();
+        reader.readAsDataURL(photo);
+        reader.onloadend = async () => {
+            const photoDataUri = reader.result as string;
+            const result = await enhanceUploadWithAI({
+                photoDataUri: photoDataUri,
+                beneficiaryId: beneficiaryId,
+                dealerId: dealerId,
+                gpsData: gpsData,
+            });
+            setAiResult(result);
+            setStep('preview'); // Return to preview screen with AI results
+        }
+    } catch(e) {
+        console.error("AI enhancement failed", e);
+        toast({ title: 'AI Enhancement Failed', description: 'Proceeding with original data.', variant: 'destructive'});
+        setStep('preview'); // Continue even if AI fails
+    }
+  }
+
   const handleSubmit = async () => {
     if (!photo || !beneficiaryId || !gpsData || !dealerId) {
       toast({ title: 'Missing Information', description: 'Please complete all steps.', variant: 'destructive' });
@@ -94,26 +120,18 @@ export default function UploadPage() {
     setStep('uploading');
     
     try {
-      setUploadProgress({ message: 'Analyzing receipt with AI...', metaCID: '', txHash: '' });
-
-      const reader = new FileReader();
-      reader.readAsDataURL(photo);
-      reader.onloadend = async () => {
-        const photoDataUri = reader.result as string;
-        const aiResult = await enhanceUploadWithAI({
-          photoDataUri: photoDataUri,
-          beneficiaryId: beneficiaryId,
-          dealerId: dealerId,
-          gpsData: gpsData,
-        });
-        
-        const finalBeneficiaryId = aiResult.correctedBeneficiaryId || beneficiaryId;
+        const finalBeneficiaryId = aiResult?.correctedBeneficiaryId || beneficiaryId;
         const finalGpsData = {
-            latitude: aiResult.correctedGpsData.latitude || gpsData.latitude,
-            longitude: aiResult.correctedGpsData.longitude || gpsData.longitude,
+            latitude: aiResult?.correctedGpsData.latitude || gpsData.latitude,
+            longitude: aiResult?.correctedGpsData.longitude || gpsData.longitude,
             accuracy: gpsData.accuracy
         }
-        const finalNotes = notes ? `${notes}\n\nAI Notes: ${aiResult.extractedInformation}` : `AI Notes: ${aiResult.extractedInformation}`;
+        let finalNotes = notes;
+        if (aiResult?.extractedInformation) {
+            finalNotes = notes 
+                ? `${notes}\n\nAI Notes: ${aiResult.extractedInformation}` 
+                : `AI Notes: ${aiResult.extractedInformation}`;
+        }
         
         setUploadProgress(prev => ({ ...prev, message: 'Uploading receipt to IPFS...' }));
 
@@ -141,8 +159,7 @@ export default function UploadPage() {
             toast({ title: 'Delivery Recorded!', description: 'The delivery has been successfully anchored on-chain.'});
             setTimeout(() => router.push('/partner/history'), 2000);
         }, 4000);
-      }
-
+      
     } catch (error: any) {
       console.error(error);
       const errorMessage = error.shortMessage || 'Could not process the delivery.';
@@ -170,16 +187,46 @@ export default function UploadPage() {
                 {gpsData && <p className="flex items-center gap-2"><LocateFixed className="h-4 w-4"/> GPS Captured (Accuracy: {gpsData.accuracy?.toFixed(2)}m)</p>}
                 {gpsError && <p className="text-destructive">GPS Error: {gpsError}</p>}
                 <Textarea placeholder="Add optional notes..." value={notes} onChange={(e) => setNotes(e.target.value)} />
+                
+                {aiResult && (
+                    <Card className="bg-primary/5 border-primary/20">
+                        <CardHeader className="pb-2">
+                            <CardTitle className="text-lg flex items-center gap-2 text-primary">
+                                <Sparkles className="h-5 w-5" /> AI Analysis
+                            </CardTitle>
+                            <CardDescription>AI has reviewed the data. Confidence: {aiResult.confidenceScore}%</CardDescription>
+                        </CardHeader>
+                        <CardContent className="text-sm space-y-1">
+                            <p><strong>Corrected Beneficiary:</strong> {aiResult.correctedBeneficiaryId}</p>
+                            <p><strong>Extracted Info:</strong> {aiResult.extractedInformation}</p>
+                        </CardContent>
+                    </Card>
+                )}
+
                 <div className="flex gap-2">
                     <Button variant="outline" onClick={() => setStep('capture')}>Retake Photo</Button>
-                    <Button onClick={handleSubmit} className="w-full">
-                        <Upload className="mr-2 h-4 w-4" /> Submit
-                    </Button>
+                    {!aiResult ? (
+                        <Button onClick={runAiEnhancement} className="w-full bg-accent text-accent-foreground hover:bg-accent/90">
+                            <Wand2 className="mr-2 h-4 w-4" /> Enhance with AI
+                        </Button>
+                    ) : (
+                        <Button onClick={handleSubmit} className="w-full">
+                            <Upload className="mr-2 h-4 w-4" /> Submit
+                        </Button>
+                    )}
                 </div>
               </CardContent>
             </Card>
           </div>
         );
+       case 'enhancing':
+        return (
+            <div className="flex flex-col items-center justify-center h-full text-center p-4">
+                <Sparkles className="h-16 w-16 animate-pulse text-primary mb-4" />
+                <h2 className="text-2xl font-bold font-headline">Analyzing with AI...</h2>
+                <p className="text-muted-foreground">Please wait while we enhance the data.</p>
+            </div>
+        )
        case 'uploading':
         return (
             <div className="flex flex-col items-center justify-center h-full text-center p-4">
@@ -216,9 +263,10 @@ export default function UploadPage() {
   };
 
   const stepTitles: Record<Step, string> = {
-      scan: 'Scan Beneficiary QR Code',
-      capture: 'Capture Receipt Photo',
-      preview: 'Confirm Details',
+      scan: '1. Scan Beneficiary QR Code',
+      capture: '2. Capture Receipt Photo',
+      preview: '3. Preview & Submit',
+      enhancing: 'Analyzing with AI',
       uploading: 'Processing Delivery',
       done: 'Completed'
   }
@@ -233,7 +281,7 @@ export default function UploadPage() {
             )}
             <h2 className="text-lg font-bold">{stepTitles[step]}</h2>
         </header>
-        <div className="flex-grow">
+        <div className="flex-grow overflow-y-auto">
             {renderStep()}
         </div>
     </div>
