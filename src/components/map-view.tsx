@@ -40,7 +40,7 @@ const getIcon = (status: ReceiptStatus) => {
   });
 };
 
-export default function MapView({ pins, center = [28.6139, 77.2090], zoom = 5 }: MapViewProps) {
+export default function MapView({ pins, center = [28.6139, 77.2090], zoom = 11 }: MapViewProps) {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
 
