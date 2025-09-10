@@ -1,3 +1,46 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "receipt1",
+      "description": "A slightly crumpled paper receipt for groceries.",
+      "imageUrl": "https://picsum.photos/seed/rcpt1/600/800",
+      "imageHint": "receipt paper"
+    },
+    {
+      "id": "receipt2",
+      "description": "A long, itemized store receipt.",
+      "imageUrl": "https://picsum.photos/seed/rcpt2/600/800",
+      "imageHint": "receipt invoice"
+    },
+    {
+      "id": "receipt3",
+      "description": "A handheld thermal paper receipt.",
+      "imageUrl": "https://picsum.photos/seed/rcpt3/600/800",
+      "imageHint": "bill document"
+    },
+    {
+      "id": "receipt4",
+      "description": "A clear photo of a grocery bill.",
+      "imageUrl": "https://picsum.photos/seed/rcpt4/600/800",
+      "imageHint": "receipt grocery"
+    },
+    {
+      "id": "evidence1",
+      "description": "A photo showing a torn bag of rice as evidence for a dispute.",
+      "imageUrl": "https://picsum.photos/seed/evd1/600/400",
+      "imageHint": "torn bag"
+    },
+    {
+      "id": "dealer1",
+      "description": "The storefront of a small, local general store.",
+      "imageUrl": "https://picsum.photos/seed/dlr1/400/300",
+      "imageHint": "storefront india"
+    },
+    {
+      "id": "dealer2",
+      "description": "A bustling provision store in an Indian market.",
+      "imageUrl": "https://picsum.photos/seed/dlr2/400/300",
+      "imageHint": "market stall"
+    }
+  ]
 }

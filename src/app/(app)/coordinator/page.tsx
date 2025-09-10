@@ -3,6 +3,7 @@ import KPIcards from '@/components/coordinator/kpi-cards';
 import { Suspense } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import CoordinatorMap from './_components/coordinator-map';
+import { format } from 'date-fns';
 
 export default async function CoordinatorDashboard() {
   const receipts = await getReceipts('coordinator-user-id'); // User ID for coordinator
@@ -19,7 +20,15 @@ export default async function CoordinatorDashboard() {
       id: receipt.receiptId,
       position: [receipt.gps.latitude, receipt.gps.longitude] as [number, number],
       status: receipt.status,
-      popupContent: `Receipt: ${receipt.receiptId}<br/>Status: ${receipt.status}`
+      popupContent: `
+        <div class="space-y-1">
+          <p><strong>Dealer:</strong> ${receipt.dealerName}</p>
+          <p><strong>Status:</strong> <span class="font-semibold">${receipt.status}</span></p>
+          <p><strong>Beneficiary:</strong> ${receipt.beneficiaryId}</p>
+          <p><strong>Time:</strong> ${format(new Date(receipt.timestamp), 'p')}</p>
+          <a href="/beneficiary/receipt/${receipt.receiptId}" class="text-primary hover:underline">View Details</a>
+        </div>
+      `
   }));
 
   return (

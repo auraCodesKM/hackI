@@ -57,10 +57,18 @@ export default function UploadPage() {
 
   const handleQrScanSuccess = (decodedText: string) => {
     try {
-      const data = JSON.parse(decodedText);
-      if (data.beneficiaryId) {
-        setBeneficiaryId(data.beneficiaryId);
-        toast({ title: 'QR Code Scanned', description: `Beneficiary: ${data.beneficiaryId}` });
+      // Allow both JSON and plain text QR codes for flexibility
+      let parsedId = '';
+      if (decodedText.startsWith('{') && decodedText.endsWith('}')) {
+        const data = JSON.parse(decodedText);
+        parsedId = data.beneficiaryId;
+      } else {
+        parsedId = decodedText;
+      }
+
+      if (parsedId) {
+        setBeneficiaryId(parsedId);
+        toast({ title: 'QR Code Scanned', description: `Beneficiary: ${parsedId}` });
         setStep('capture');
       } else {
         throw new Error('Invalid QR code data');
@@ -86,14 +94,12 @@ export default function UploadPage() {
     setStep('uploading');
     
     try {
-      // Create a data URI for the AI function
       const reader = new FileReader();
       reader.readAsDataURL(photo);
       reader.onloadend = async () => {
         const photoDataUri = reader.result as string;
 
         setUploadProgress({ message: 'Enhancing with AI...', metaCID: '', txHash: '' });
-        // Use AI to enhance/verify data
         const aiResult = await enhanceUploadWithAI({
           photoDataUri: photoDataUri,
           beneficiaryId: beneficiaryId,
@@ -101,9 +107,9 @@ export default function UploadPage() {
           gpsData: gpsData,
         });
 
-        // Use corrected data from AI
-        const finalBeneficiaryId = aiResult.correctedBeneficiaryId;
-        const finalGpsData = aiResult.correctedGpsData;
+        const finalBeneficiaryId = aiResult.correctedBeneficiaryId || beneficiaryId;
+        const finalGpsData = aiResult.correctedGpsData || gpsData;
+        const finalNotes = notes ? `${notes}\n\nAI Notes: ${aiResult.extractedInformation}` : aiResult.extractedInformation;
         
         setUploadProgress(prev => ({ ...prev, message: 'Uploading receipt data...' }));
 
@@ -111,25 +117,26 @@ export default function UploadPage() {
         formData.append('photo', photo);
         formData.append('beneficiaryId', finalBeneficiaryId);
         formData.append('dealerId', dealerId);
-        formData.append('notes', notes);
+        formData.append('notes', finalNotes);
         formData.append('gps', JSON.stringify(finalGpsData));
 
         const uploadRes = await uploadReceipt(formData);
         setUploadProgress(prev => ({ ...prev, message: 'Receipt uploaded. Anchoring on-chain...', metaCID: uploadRes.metaCID }));
         
-        // The mock API auto-anchors. In a real scenario, you'd call the anchor endpoint.
-        // For demonstration, we'll wait for the mock anchor to complete by polling or listening.
-        // Here we just wait a bit and then navigate.
+        const anchorRes = await anchor(uploadRes.receiptId, uploadRes.metaHash, finalBeneficiaryId, dealerId);
+        setUploadProgress(prev => ({ ...prev, message: 'Transaction Submitted!', txHash: anchorRes.txHash }));
+        
         setTimeout(() => {
             setStep('done');
-            toast({ title: 'Delivery Recorded!', description: 'The delivery has been successfully recorded and anchored.'});
+            toast({ title: 'Delivery Recorded!', description: 'The delivery has been successfully anchored on-chain.'});
             setTimeout(() => router.push('/partner/history'), 2000);
-        }, 6000); // Wait for mock anchoring
+        }, 4000);
       };
 
-    } catch (error) {
+    } catch (error: any) {
       console.error(error);
-      toast({ title: 'Upload Failed', description: 'Could not upload receipt.', variant: 'destructive' });
+      const errorMessage = error.shortMessage || 'Could not process the delivery.';
+      toast({ title: 'Submission Failed', description: errorMessage, variant: 'destructive' });
       setStep('preview');
     }
   };
@@ -169,7 +176,16 @@ export default function UploadPage() {
                 <Loader2 className="h-16 w-16 animate-spin text-primary mb-4" />
                 <h2 className="text-2xl font-bold font-headline">{uploadProgress.message}</h2>
                 {uploadProgress.metaCID && <p className="text-sm text-muted-foreground mt-2 break-all">IPFS CID: {uploadProgress.metaCID}</p>}
-                {uploadProgress.txHash && <p className="text-sm text-muted-foreground mt-2 break-all">Tx Hash: {uploadProgress.txHash}</p>}
+                {uploadProgress.txHash && 
+                  <a 
+                    href={`https://sepolia.etherscan.io/tx/${uploadProgress.txHash}`} 
+                    target="_blank" 
+                    rel="noopener noreferrer"
+                    className="text-sm text-primary hover:underline mt-2 break-all"
+                  >
+                    View on Etherscan
+                  </a>
+                }
             </div>
         )
       case 'done':
