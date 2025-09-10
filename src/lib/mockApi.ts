@@ -3,7 +3,6 @@ import type {
   Receipt,
   Dealer,
   UploadReceiptResponse,
-  AnchorResponse,
   FlagReceiptResponse,
   ConfirmReceiptResponse,
   GpsData,
@@ -65,12 +64,15 @@ export async function uploadAndAnchorReceipt(formData: FormData): Promise<Upload
   };
 }
 
-export async function updateReceiptStatus(receiptId: string, status: ReceiptStatus) {
+export async function updateReceiptStatus(receiptId: string, status: ReceiptStatus, reason?: string, evidencePhoto?: File) {
     const receipt = receipts.find((r) => r.receiptId === receiptId);
     if (receipt) {
         receipt.status = status;
         if(status === 'FLAGGED') {
-            receipt.flagReason = "Issue reported by user.";
+            receipt.flagReason = reason || "Issue reported by user.";
+            if(evidencePhoto) {
+                receipt.evidencePhotoUrl = URL.createObjectURL(evidencePhoto);
+            }
         }
     }
 }
@@ -101,7 +103,8 @@ export async function flagReceipt(receiptId: string, reason: string, evidencePho
             receipt.evidencePhotoUrl = URL.createObjectURL(evidencePhoto);
         }
     }
-    return { success: true, flagId: `flag-${generateRandomHash('', 8)}` };
+    const txHash = generateRandomHash();
+    return { success: true, flagId: `flag-${generateRandomHash('', 8)}`, txHash };
 }
 
 export async function confirmReceipt(receiptId: string, beneficiaryId: string): Promise<ConfirmReceiptResponse> {
@@ -111,7 +114,8 @@ export async function confirmReceipt(receiptId: string, beneficiaryId: string): 
      if(receipt){
         receipt.status = 'CONFIRMED';
     }
-    return { success: true };
+    const txHash = generateRandomHash();
+    return { success: true, txHash };
 }
 
 export async function resolveDispute(receiptId: string, resolution: 'VALID' | 'INVALID'): Promise<{success: boolean}> {

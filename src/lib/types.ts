@@ -50,16 +50,13 @@ export interface UploadReceiptResponse {
   explorerUrl: string;
 }
 
-export interface AnchorResponse {
-  txHash: string;
-  explorerUrl: string;
-}
-
 export interface FlagReceiptResponse {
   success: boolean;
   flagId: string;
+  txHash: string;
 }
 
 export interface ConfirmReceiptResponse {
   success: boolean;
+  txHash: string;
 }

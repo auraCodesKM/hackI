@@ -94,52 +94,54 @@ export default function UploadPage() {
     setStep('uploading');
     
     try {
-        setUploadProgress({ message: 'Enhancing with AI...', metaCID: '', txHash: '' });
+      setUploadProgress({ message: 'Analyzing receipt with AI...', metaCID: '', txHash: '' });
+
+      const reader = new FileReader();
+      reader.readAsDataURL(photo);
+      reader.onloadend = async () => {
+        const photoDataUri = reader.result as string;
+        const aiResult = await enhanceUploadWithAI({
+          photoDataUri: photoDataUri,
+          beneficiaryId: beneficiaryId,
+          dealerId: dealerId,
+          gpsData: gpsData,
+        });
         
-        const reader = new FileReader();
-        reader.readAsDataURL(photo);
-        reader.onloadend = async () => {
-          const photoDataUri = reader.result as string;
-          const aiResult = await enhanceUploadWithAI({
-            photoDataUri: photoDataUri,
-            beneficiaryId: beneficiaryId,
-            dealerId: dealerId,
-            gpsData: gpsData,
-          });
-          
-          const finalBeneficiaryId = aiResult.correctedBeneficiaryId || beneficiaryId;
-          const finalGpsData = aiResult.correctedGpsData || gpsData;
-          const finalNotes = notes ? `${notes}\n\nAI Notes: ${aiResult.extractedInformation}` : aiResult.extractedInformation;
-          
-          setUploadProgress(prev => ({ ...prev, message: 'Uploading receipt to IPFS...' }));
-
-          const formData = new FormData();
-          formData.append('photo', photo);
-          formData.append('beneficiaryId', finalBeneficiaryId);
-          formData.append('dealerId', dealerId);
-          formData.append('notes', finalNotes);
-          formData.append('gps', JSON.stringify(finalGpsData));
-
-          const res = await uploadAndAnchorReceipt(formData);
-
-          setUploadProgress({ 
-              message: 'Anchoring on blockchain...',
-              metaCID: res.metaCID,
-              txHash: ''
-          });
-
-          setUploadProgress(prev => ({ 
-              ...prev,
-              message: 'Transaction Submitted!',
-              txHash: res.txHash
-          }));
-          
-          setTimeout(() => {
-              setStep('done');
-              toast({ title: 'Delivery Recorded!', description: 'The delivery has been successfully anchored on-chain.'});
-              setTimeout(() => router.push('/partner/history'), 2000);
-          }, 4000);
+        const finalBeneficiaryId = aiResult.correctedBeneficiaryId || beneficiaryId;
+        const finalGpsData = {
+            latitude: aiResult.correctedGpsData.latitude || gpsData.latitude,
+            longitude: aiResult.correctedGpsData.longitude || gpsData.longitude,
+            accuracy: gpsData.accuracy
         }
+        const finalNotes = notes ? `${notes}\n\nAI Notes: ${aiResult.extractedInformation}` : `AI Notes: ${aiResult.extractedInformation}`;
+        
+        setUploadProgress(prev => ({ ...prev, message: 'Uploading receipt to IPFS...' }));
+
+        const formData = new FormData();
+        formData.append('photo', photo);
+        formData.append('beneficiaryId', finalBeneficiaryId);
+        formData.append('dealerId', dealerId);
+        formData.append('notes', finalNotes);
+        formData.append('gps', JSON.stringify(finalGpsData));
+
+        const res = await uploadAndAnchorReceipt(
+          formData, 
+          (message) => setUploadProgress(prev => ({ ...prev, message })),
+          (metaCID) => setUploadProgress(prev => ({ ...prev, metaCID }))
+        );
+
+        setUploadProgress(prev => ({ 
+            ...prev,
+            message: 'Transaction Submitted!',
+            txHash: res.txHash
+        }));
+        
+        setTimeout(() => {
+            setStep('done');
+            toast({ title: 'Delivery Recorded!', description: 'The delivery has been successfully anchored on-chain.'});
+            setTimeout(() => router.push('/partner/history'), 2000);
+        }, 4000);
+      }
 
     } catch (error: any) {
       console.error(error);

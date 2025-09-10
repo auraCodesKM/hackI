@@ -6,7 +6,6 @@ import type {
   Receipt,
   Dealer,
   UploadReceiptResponse,
-  AnchorResponse,
   FlagReceiptResponse,
   ConfirmReceiptResponse,
   GpsData,
@@ -23,7 +22,9 @@ const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
 // --- API Functions ---
 
 export async function uploadAndAnchorReceipt(
-  formData: FormData
+  formData: FormData,
+  updateProgress: (message: string) => void,
+  updateCID: (cid: string) => void
 ): Promise<UploadReceiptResponse> {
     if (useMock) {
         // The mock API now simulates the full upload and anchor flow
@@ -41,6 +42,7 @@ export async function uploadAndAnchorReceipt(
     const receiptId = `R-${Date.now()}`;
     
     // 1. Upload photo to IPFS
+    updateProgress('Uploading photo to IPFS...');
     const photoCID = await pinataService.uploadFileToIPFS(photo);
     const photoUrl = `${process.env.NEXT_PUBLIC_PINATA_GATEWAY}${photoCID}`;
     console.log(`Photo uploaded to IPFS with CID: ${photoCID}`);
@@ -58,21 +60,24 @@ export async function uploadAndAnchorReceipt(
     };
 
     // 3. Upload metadata JSON to IPFS
+    updateProgress('Uploading metadata to IPFS...');
     const metaCID = await pinataService.uploadJSONToIPFS(metadata, `${receiptId}-metadata.json`);
     console.log(`Metadata uploaded to IPFS with CID: ${metaCID}`);
+    updateCID(metaCID);
 
     // 4. Calculate metaHash (keccak256 of the metadata CID)
     const metaHash = keccak256(stringToBytes(metaCID));
     console.log(`Calculated metaHash: ${metaHash}`);
     
     // 5. Anchor on blockchain
+    updateProgress('Anchoring receipt on blockchain...');
     console.log("Anchoring receipt on-chain...");
     const txHash = await web3Service.anchorReceipt(receiptId, metaHash, beneficiaryId, dealerId);
     const explorerUrl = `https://sepolia.etherscan.io/tx/${txHash}`;
     console.log(`Receipt anchored with tx: ${txHash}`);
 
-    // After anchoring, we would typically save this record to our own backend database.
-    // For the demo, we will add it to our in-memory mock data so it appears in lists.
+    // After anchoring, we add the record to our in-memory mock DB so it appears in lists for the demo.
+    // In a real app, this would be saved to a proper backend database.
     mockApi.addReceiptToMockDb({
         receiptId,
         metaCID,
@@ -116,12 +121,12 @@ export async function flagReceipt(
     return mockApi.flagReceipt(receiptId, reason, evidencePhoto);
   }
   
-  // For a real implementation, the evidence photo would also be uploaded to IPFS
-  // and its CID would be passed to the smart contract or logged in a backend.
-  await web3Service.flagReceipt(receiptId);
-  mockApi.updateReceiptStatus(receiptId, 'FLAGGED');
+  // In a real implementation, the evidence photo would also be uploaded to IPFS.
+  // For the demo, we are just updating the on-chain status.
+  const txHash = await web3Service.flagReceipt(receiptId);
+  mockApi.updateReceiptStatus(receiptId, 'FLAGGED', reason, evidencePhoto);
 
-  return { success: true, flagId: `flag-${receiptId}` };
+  return { success: true, flagId: `flag-${receiptId}`, txHash };
 }
 
 export async function confirmReceipt(
@@ -132,10 +137,10 @@ export async function confirmReceipt(
     return mockApi.confirmReceipt(receiptId, beneficiaryId);
   }
   
-  await web3Service.confirmReceipt(receiptId);
+  const txHash = await web3Service.confirmReceipt(receiptId);
   mockApi.updateReceiptStatus(receiptId, 'CONFIRMED');
   
-  return { success: true };
+  return { success: true, txHash };
 }
 
 export async function resolveDispute(receiptId: string, resolution: 'VALID' | 'INVALID'): Promise<{success: boolean}> {
