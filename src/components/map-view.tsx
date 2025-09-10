@@ -1,13 +1,11 @@
 'use client';
 import 'leaflet/dist/leaflet.css';
 import 'leaflet-defaulticon-compatibility/dist/leaflet-defaulticon-compatibility.css';
-import "leaflet-defaulticon-compatibility";
+import 'leaflet-defaulticon-compatibility';
 
-import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
-import type { LatLngExpression } from 'leaflet';
+import { useEffect, useRef } from 'react';
+import L, { type LatLngExpression } from 'leaflet';
 import type { ReceiptStatus } from '@/lib/types';
-import L from 'leaflet';
-import { useState, useEffect } from 'react';
 import { Skeleton } from './ui/skeleton';
 
 interface MapPin {
@@ -40,36 +38,51 @@ const getIcon = (status: ReceiptStatus) => {
     popupAnchor: [1, -34],
     shadowSize: [41, 41]
   });
-}
+};
 
 export default function MapView({ pins, center = [28.6139, 77.2090], zoom = 5 }: MapViewProps) {
-  const [isClient, setIsClient] = useState(false);
+  const mapContainerRef = useRef<HTMLDivElement>(null);
+  const mapInstanceRef = useRef<L.Map | null>(null);
 
   useEffect(() => {
-    setIsClient(true);
-  }, []);
+    // Only run this effect on the client
+    if (typeof window === 'undefined' || !mapContainerRef.current) return;
+    
+    // Prevent re-initialization
+    if (mapInstanceRef.current) return;
 
-  if (!isClient) {
-    return <Skeleton className="h-full w-full" />;
-  }
+    // Initialize map
+    mapInstanceRef.current = L.map(mapContainerRef.current).setView(
+      center as LatLngExpression,
+      zoom
+    );
+
+    // Add tile layer
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+    }).addTo(mapInstanceRef.current);
+    
+    // Add markers
+    pins.forEach((pin) => {
+      L.marker(pin.position as LatLngExpression, { icon: getIcon(pin.status) })
+        .addTo(mapInstanceRef.current!)
+        .bindPopup(pin.popupContent);
+    });
+
+    // Cleanup function to run when component unmounts
+    return () => {
+      if (mapInstanceRef.current) {
+        mapInstanceRef.current.remove();
+        mapInstanceRef.current = null;
+      }
+    };
+  }, [pins, center, zoom]); // Rerun effect if these props change, although Leaflet handles updates internally. The check for mapInstanceRef prevents re-init.
 
   return (
-    <MapContainer
-      center={center as LatLngExpression}
-      zoom={zoom}
-      scrollWheelZoom={true}
-      style={{ height: '100%', width: '100%' }}
-      className="z-0"
-    >
-      <TileLayer
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+      <div 
+        ref={mapContainerRef} 
+        style={{ height: '100%', width: '100%' }} 
+        className="z-0"
       />
-      {pins.map((pin) => (
-        <Marker key={pin.id} position={pin.position as LatLngExpression} icon={getIcon(pin.status)}>
-          <Popup>{pin.popupContent}</Popup>
-        </Marker>
-      ))}
-    </MapContainer>
   );
 }
