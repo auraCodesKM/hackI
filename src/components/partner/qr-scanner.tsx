@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Html5QrcodeScanner } from 'html5-qrcode';
+import { Html5QrcodeScanner, Html5Qrcode } from 'html5-qrcode';
 import { QrCode } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -15,8 +15,10 @@ const QRScanner = ({ onScanSuccess }: QRScannerProps) => {
 
   useEffect(() => {
     let scanner: Html5QrcodeScanner;
+    let isMounted = true;
 
     const startScanner = () => {
+      if (!isMounted) return;
       scanner = new Html5QrcodeScanner(
         'qr-reader',
         { fps: 10, qrbox: { width: 250, height: 250 } },
@@ -27,21 +29,26 @@ const QRScanner = ({ onScanSuccess }: QRScannerProps) => {
       });
     }
 
-    Html5QrcodeScanner.getCameras().then(cameras => {
+    Html5Qrcode.getCameras().then(cameras => {
         if(cameras && cameras.length > 0){
             startScanner();
         } else {
-            setShowManual(true);
+            if (isMounted) setShowManual(true);
         }
     }).catch(err => {
         console.error("Camera access error:", err);
-        setShowManual(true);
+        if (isMounted) setShowManual(true);
     });
 
     return () => {
+      isMounted = false;
       if (scanner) {
         scanner.clear().catch(error => {
-          console.error('Failed to clear html5-qrcode-scanner.', error);
+          // The component might already be unmounted, so errors here are expected
+          // and can be ignored.
+          if(document.getElementById('qr-reader')) {
+            console.error('Failed to clear html5-qrcode-scanner.', error);
+          }
         });
       }
     };
