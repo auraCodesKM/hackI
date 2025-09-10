@@ -1,0 +1,209 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { Button } from '@/components/ui/button';
+import { useToast } from '@/hooks/use-toast';
+import { uploadReceipt, anchor } from '@/lib/api';
+import type { GpsData } from '@/lib/types';
+import { ChevronLeft, Loader2, QrCode, Camera, Check, Upload, GpsFixed } from 'lucide-react';
+import QRScanner from '@/components/partner/qr-scanner';
+import CameraCapture from '@/components/partner/camera-capture';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Textarea } from '@/components/ui/textarea';
+import Image from 'next/image';
+import { MOCK_DEALERS } from '@/lib/mock-data';
+import { enhanceUploadWithAI } from '@/ai/flows/enhance-upload-with-ai';
+
+type Step = 'scan' | 'capture' | 'preview' | 'uploading' | 'done';
+
+export default function UploadPage() {
+  const [step, setStep] = useState<Step>('scan');
+  const [beneficiaryId, setBeneficiaryId] = useState<string | null>(null);
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const [gpsData, setGpsData] = useState<GpsData | null>(null);
+  const [gpsError, setGpsError] = useState<string | null>(null);
+  const [notes, setNotes] = useState('');
+  const [uploadProgress, setUploadProgress] = useState({ message: '', metaCID: '', txHash: '' });
+
+  const router = useRouter();
+  const { toast } = useToast();
+  
+  // Hardcoded dealer for mock purposes
+  const dealerId = MOCK_DEALERS[0].dealerId;
+
+  useEffect(() => {
+    if (step === 'capture') {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          setGpsData({
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude,
+            accuracy: position.coords.accuracy,
+          });
+          setGpsError(null);
+        },
+        (error) => {
+          console.error("GPS Error:", error);
+          setGpsError(error.message);
+          // Fallback GPS for testing in environments without GPS
+          setGpsData({ latitude: 28.6139, longitude: 77.2090 });
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+      );
+    }
+  }, [step]);
+
+  const handleQrScanSuccess = (decodedText: string) => {
+    try {
+      const data = JSON.parse(decodedText);
+      if (data.beneficiaryId) {
+        setBeneficiaryId(data.beneficiaryId);
+        toast({ title: 'QR Code Scanned', description: `Beneficiary: ${data.beneficiaryId}` });
+        setStep('capture');
+      } else {
+        throw new Error('Invalid QR code data');
+      }
+    } catch (e) {
+      console.error(e);
+      toast({ title: 'Scan Failed', description: 'Invalid QR code. Please try again.', variant: 'destructive' });
+    }
+  };
+  
+  const handlePhotoCapture = (file: File, preview: string) => {
+    setPhoto(file);
+    setPhotoPreview(preview);
+    setStep('preview');
+  };
+
+  const handleSubmit = async () => {
+    if (!photo || !beneficiaryId || !gpsData || !dealerId) {
+      toast({ title: 'Missing Information', description: 'Please complete all steps.', variant: 'destructive' });
+      return;
+    }
+
+    setStep('uploading');
+    
+    try {
+      // Create a data URI for the AI function
+      const reader = new FileReader();
+      reader.readAsDataURL(photo);
+      reader.onloadend = async () => {
+        const photoDataUri = reader.result as string;
+
+        setUploadProgress({ message: 'Enhancing with AI...', metaCID: '', txHash: '' });
+        // Use AI to enhance/verify data
+        const aiResult = await enhanceUploadWithAI({
+          photoDataUri: photoDataUri,
+          beneficiaryId: beneficiaryId,
+          dealerId: dealerId,
+          gpsData: gpsData,
+        });
+
+        // Use corrected data from AI
+        const finalBeneficiaryId = aiResult.correctedBeneficiaryId;
+        const finalGpsData = aiResult.correctedGpsData;
+        
+        setUploadProgress(prev => ({ ...prev, message: 'Uploading receipt data...' }));
+
+        const formData = new FormData();
+        formData.append('photo', photo);
+        formData.append('beneficiaryId', finalBeneficiaryId);
+        formData.append('dealerId', dealerId);
+        formData.append('notes', notes);
+        formData.append('gps', JSON.stringify(finalGpsData));
+
+        const uploadRes = await uploadReceipt(formData);
+        setUploadProgress(prev => ({ ...prev, message: 'Receipt uploaded. Anchoring on-chain...', metaCID: uploadRes.metaCID }));
+        
+        // The mock API auto-anchors. In a real scenario, you'd call the anchor endpoint.
+        // For demonstration, we'll wait for the mock anchor to complete by polling or listening.
+        // Here we just wait a bit and then navigate.
+        setTimeout(() => {
+            setStep('done');
+            toast({ title: 'Delivery Recorded!', description: 'The delivery has been successfully recorded and anchored.'});
+            setTimeout(() => router.push('/partner/history'), 2000);
+        }, 6000); // Wait for mock anchoring
+      };
+
+    } catch (error) {
+      console.error(error);
+      toast({ title: 'Upload Failed', description: 'Could not upload receipt.', variant: 'destructive' });
+      setStep('preview');
+    }
+  };
+  
+  const renderStep = () => {
+    switch (step) {
+      case 'scan':
+        return <QRScanner onScanSuccess={handleQrScanSuccess} />;
+      case 'capture':
+        return <CameraCapture onCapture={handlePhotoCapture} />;
+      case 'preview':
+        return (
+          <div className="p-4 space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle>Preview & Submit</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {photoPreview && <Image src={photoPreview} alt="Receipt Preview" width={300} height={400} className="rounded-md mx-auto" />}
+                <p><strong>Beneficiary:</strong> {beneficiaryId}</p>
+                {gpsData && <p className="flex items-center gap-2"><GpsFixed className="h-4 w-4"/> GPS Captured (Accuracy: {gpsData.accuracy?.toFixed(2)}m)</p>}
+                {gpsError && <p className="text-destructive">GPS Error: {gpsError}</p>}
+                <Textarea placeholder="Add optional notes..." value={notes} onChange={(e) => setNotes(e.target.value)} />
+                <div className="flex gap-2">
+                    <Button variant="outline" onClick={() => setStep('capture')}>Retake Photo</Button>
+                    <Button onClick={handleSubmit} className="w-full">
+                        <Upload className="mr-2 h-4 w-4" /> Submit
+                    </Button>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        );
+       case 'uploading':
+        return (
+            <div className="flex flex-col items-center justify-center h-full text-center p-4">
+                <Loader2 className="h-16 w-16 animate-spin text-primary mb-4" />
+                <h2 className="text-2xl font-bold font-headline">{uploadProgress.message}</h2>
+                {uploadProgress.metaCID && <p className="text-sm text-muted-foreground mt-2 break-all">IPFS CID: {uploadProgress.metaCID}</p>}
+                {uploadProgress.txHash && <p className="text-sm text-muted-foreground mt-2 break-all">Tx Hash: {uploadProgress.txHash}</p>}
+            </div>
+        )
+      case 'done':
+        return (
+            <div className="flex flex-col items-center justify-center h-full text-center p-4">
+                <Check className="h-16 w-16 text-green-500 mb-4" />
+                <h2 className="text-2xl font-bold font-headline">Delivery Complete!</h2>
+                <p className="text-muted-foreground">Redirecting to history...</p>
+            </div>
+        )
+    }
+  };
+
+  const stepTitles: Record<Step, string> = {
+      scan: 'Scan Beneficiary QR Code',
+      capture: 'Capture Receipt Photo',
+      preview: 'Confirm Details',
+      uploading: 'Processing Delivery',
+      done: 'Completed'
+  }
+
+  return (
+    <div className="flex flex-col h-full bg-secondary/30">
+        <header className="p-4 flex items-center gap-4 bg-card border-b">
+            {step !== 'scan' && (
+                <Button variant="ghost" size="icon" onClick={() => setStep(step === 'preview' ? 'capture' : 'scan')}>
+                    <ChevronLeft />
+                </Button>
+            )}
+            <h2 className="text-lg font-bold">{stepTitles[step]}</h2>
+        </header>
+        <div className="flex-grow">
+            {renderStep()}
+        </div>
+    </div>
+  );
+}
